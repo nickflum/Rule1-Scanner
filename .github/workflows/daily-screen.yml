@@ -64,3 +64,26 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # GitHub switches off schedules in repositories with no activity for 60 days.
+  # If nothing has been committed for 30 days, record today's date in a small file
+  # so the repository stays active and the daily screen keeps running.
+  keepalive:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Keep the schedule switched on
+        run: |
+          last=$(git log -1 --format=%ct)
+          age_days=$(( ( $(date +%s) - last ) / 86400 ))
+          echo "Last commit was ${age_days} days ago"
+          if [ "$age_days" -ge 30 ]; then
+            date -u +"Last keep-alive: %Y-%m-%d" > .github/keepalive.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/keepalive.txt
+            git commit -m "Keep the daily screen switched on"
+            git push
+          fi
